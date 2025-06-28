@@ -213,6 +213,24 @@ app.post('/call', async (req, res) => {
   }
 });
 
+// Monitoring route: summary of IVR progress
+app.get('/monitor', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    const responses = await db.collection('ivr_responses').find({}).toArray();
+    const totalCalls = responses.length;
+    const totalFarmers = responses.reduce((sum, doc) => sum + (doc.farmers ? doc.farmers.length : 0), 0);
+    const totalIncome = responses.reduce((sum, doc) => sum + (doc.totalIncome || 0), 0);
+    res.json({
+      totalCalls,
+      totalFarmers,
+      totalIncome
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch monitoring data', details: err.message });
+  }
+});
+
 // Health check endpoint
 app.get('/', (req, res) => {
   res.json({ 
