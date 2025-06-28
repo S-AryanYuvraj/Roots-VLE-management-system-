@@ -1,0 +1,151 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import {
+  WrenchScrewdriverIcon,
+  PlusIcon,
+} from '@heroicons/react/24/outline';
+import Link from 'next/link';
+
+// Dummy static data (to be replaced with DB/API call)
+const machinery = [
+    {
+        id: 1,
+        name: 'Tractor - John Deere 5050',
+        type: 'Tractor',
+        vle: 'Rajesh Kumar',
+        village: 'Ratapani',
+        totalFarmersServed: 8,
+        monthlyEarnings: [
+          { month: 'Jan 2024', ownFarm: 3000, rentedOut: 2000, expenses: 1000 },
+          { month: 'Feb 2024', ownFarm: 2500, rentedOut: 2000, expenses: 1200 },
+        ]
+      },
+      {
+        id: 2,
+        name: 'Sprayer - Manual',
+        type: 'Sprayer',
+        vle: 'Priya Sharma',
+        village: 'Kolar',
+        totalFarmersServed: 3,
+        monthlyEarnings: [
+          { month: 'Jan 2024', ownFarm: 1000, rentedOut: 500, expenses: 200 },
+        ]
+      },
+  
+];
+
+export default function MachineryMonitoringPage() {
+  const [data, setData] = useState([]);
+
+  useEffect(() => {
+    // TODO: Replace with DB fetch call
+    // Example: fetch('/api/machinery').then(res => res.json()).then(setData);
+    setData(machinery);
+  }, []);
+
+  const totalMachines = data.length;
+  const totalFarmers = data.reduce((sum, m) => sum + m.totalFarmersServed, 0);
+  const totalEarnings = data.reduce(
+    (sum, m) =>
+      sum +
+      m.monthlyEarnings.reduce((sub, e) => sub + e.ownFarm + e.rentedOut, 0),
+    0
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        <h1 className="text-2xl font-bold text-gray-800 mb-6">Machinery Income & Expense Monitoring</h1>
+
+        {/* Stats Summary */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <div className="bg-white p-4 shadow rounded-lg">
+            <h2 className="text-sm text-gray-500">Total Machinery Given</h2>
+            <p className="text-xl font-semibold text-gray-800">{totalMachines}</p>
+          </div>
+          <div className="bg-white p-4 shadow rounded-lg">
+            <h2 className="text-sm text-gray-500">Total Farmers Benefited</h2>
+            <p className="text-xl font-semibold text-gray-800">{totalFarmers}</p>
+          </div>
+          <div className="bg-white p-4 shadow rounded-lg">
+            <h2 className="text-sm text-gray-500">Total Money Earned</h2>
+            <p className="text-xl font-semibold text-gray-800">₹{totalEarnings.toLocaleString()}</p>
+          </div>
+        </div>
+
+        {/* Loop through each machine */}
+        {data.map((machine) => (
+          <div
+            key={machine.id}
+            className="bg-white shadow rounded-lg p-6 mb-6 border border-gray-200"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-gray-700">{machine.name}</h2>
+                <p className="text-sm text-gray-500">
+                  {machine.type} • VLE: {machine.vle} • Village: {machine.village}
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <Link
+                  href={`/machinery/${machine.id}/update`}
+                  className="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-md"
+                >
+                  <PlusIcon className="h-4 w-4 mr-2" />
+                  Add Monthly Update
+                </Link>
+              </div>
+            </div>
+
+            {/* Earnings and expenses summary */}
+            <div className="mt-4">
+              <h3 className="text-md font-medium text-gray-700 mb-2">Monthly Earnings & Expenses</h3>
+              <div className="overflow-x-auto">
+                <table className="min-w-full bg-white">
+                  <thead>
+                    <tr>
+                      <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Month</th>
+                      <th className="px-4 py-2 text-left text-sm font-semibold text-green-700">Own Farm (₹)</th>
+                      <th className="px-4 py-2 text-left text-sm font-semibold text-green-700">Rented Out (₹)</th>
+                      <th className="px-4 py-2 text-left text-sm font-semibold text-red-700">Expenses (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {machine.monthlyEarnings.map((entry, index) => (
+                      <tr key={index} className="border-t border-gray-100">
+                        <td className="px-4 py-2 text-sm text-gray-700">{entry.month}</td>
+                        <td className="px-4 py-2 text-sm text-green-700">₹{entry.ownFarm}</td>
+                        <td className="px-4 py-2 text-sm text-green-700">₹{entry.rentedOut}</td>
+                        <td className="px-4 py-2 text-sm text-red-600">₹{entry.expenses}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Summary for total earnings */}
+              <div className="mt-4">
+                <p className="text-sm text-gray-600">
+                  Total Own Farm Earnings:{' '}
+                  <span className="font-semibold text-gray-900">
+                    ₹{machine.monthlyEarnings.reduce((sum, e) => sum + e.ownFarm, 0).toLocaleString()}
+                  </span>, Rented Out Earnings:{' '}
+                  <span className="font-semibold text-gray-900">
+                    ₹{machine.monthlyEarnings.reduce((sum, e) => sum + e.rentedOut, 0).toLocaleString()}
+                  </span>, Total Expenses:{' '}
+                  <span className="font-semibold text-gray-900">
+                    ₹{machine.monthlyEarnings.reduce((sum, e) => sum + e.expenses, 0).toLocaleString()}
+                  </span>
+                </p>
+                <p className="text-sm text-gray-600 mt-1">
+                  Total Farmers Benefited: <span className="font-semibold text-gray-900">{machine.totalFarmersServed}</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
