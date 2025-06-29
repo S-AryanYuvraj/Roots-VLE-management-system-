@@ -32,7 +32,7 @@ export async function POST(request) {
       email: email.toLowerCase(),
       phone,
       password,
-      organization: organization || 'Reaching Roots Foundation',
+      organization: organization || 'Rewired Roots Foundation',
       role: verification.employee.role,
       department: verification.employee.department,
       employeeId: verification.employee.id,

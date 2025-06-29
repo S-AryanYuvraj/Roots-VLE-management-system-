@@ -17,7 +17,7 @@ const scenes = [
   },
   {
     title: "A Ray of Hope",
-    text: "Reaching Roots Foundation reaches out—offering support, technology, and a new beginning. The field starts to change...",
+    text: "Rewired Roots Foundation reaches out—offering support, technology, and a new beginning. The field starts to change...",
     color: "text-green-700"
   },
   {

@@ -1,4 +1,4 @@
-# VLE Management System - Backend API
+# Rewired Roots Foundation - VLE Management System - Backend API
 
 A comprehensive backend API system for managing Village Level Entrepreneurs (VLEs) with automated IVR onboarding and evaluation.
 

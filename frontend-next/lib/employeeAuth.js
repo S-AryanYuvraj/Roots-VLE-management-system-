@@ -6,7 +6,7 @@ const APPROVED_EMPLOYEES = [
     lastName: 'Doe',
     email: 'john.doe@reachingroots.org',
     phone: '+91-9876543210',
-    organization: 'Reaching Roots Foundation',
+    organization: 'Rewired Roots Foundation',
     role: 'admin',
     department: 'Agriculture'
   },
@@ -16,7 +16,7 @@ const APPROVED_EMPLOYEES = [
     lastName: 'Smith',
     email: 'jane.smith@reachingroots.org',
     phone: '+91-9876543211',
-    organization: 'Reaching Roots Foundation',
+    organization: 'Rewired Roots Foundation',
     role: 'project_manager',
     department: 'Operations'
   },
@@ -26,7 +26,7 @@ const APPROVED_EMPLOYEES = [
     lastName: 'Kumar',
     email: 'rajesh.kumar@reachingroots.org',
     phone: '+91-9876543212',
-    organization: 'Reaching Roots Foundation',
+    organization: 'Rewired Roots Foundation',
     role: 'field_officer',
     department: 'Entrepreneurship'
   },
@@ -36,7 +36,7 @@ const APPROVED_EMPLOYEES = [
     lastName: 'Sharma',
     email: 'priya.sharma@reachingroots.org',
     phone: '+91-9876543213',
-    organization: 'Reaching Roots Foundation',
+    organization: 'Rewired Roots Foundation',
     role: 'data_analyst',
     department: 'Monitoring'
   },
@@ -46,7 +46,7 @@ const APPROVED_EMPLOYEES = [
     lastName: 'Patel',
     email: 'amit.patel@reachingroots.org',
     phone: '+91-9876543214',
-    organization: 'Reaching Roots Foundation',
+    organization: 'Rewired Roots Foundation',
     role: 'field_officer',
     department: 'Agriculture'
   }

@@ -73,7 +73,7 @@ export default function UsersPage() {
               All Users ({users.length})
             </h3>
             <p className="mt-1 max-w-2xl text-sm text-gray-500">
-              Users registered in the Reaching Roots Foundation platform
+              Users registered in the Rewired Roots Foundation platform
             </p>
           </div>
           

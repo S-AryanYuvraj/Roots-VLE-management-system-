@@ -48,7 +48,7 @@ export default function VillagesPage() {
                 <span className="text-white font-bold text-sm">RR</span>
               </div>
               <div className="ml-3">
-                <h1 className="text-lg font-semibold text-gray-900">Reaching Roots</h1>
+                <h1 className="text-lg font-semibold text-gray-900">Rewired Roots</h1>
                 <p className="text-xs text-gray-500">Foundation</p>
               </div>
             </div>

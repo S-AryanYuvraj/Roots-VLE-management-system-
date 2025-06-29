@@ -12,7 +12,7 @@ export default function AuthPage() {
     email: '',
     phone: '',
     password: '',
-    organization: 'Reaching Roots Foundation'
+    organization: 'Rewired Roots Foundation'
   });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -57,7 +57,7 @@ export default function AuthPage() {
           email: '',
           phone: '',
           password: '',
-          organization: 'Reaching Roots Foundation'
+          organization: 'Rewired Roots Foundation'
         });
       } else {
         showMessage(data.message);
@@ -111,7 +111,7 @@ export default function AuthPage() {
           {isSignUp ? 'Create your account' : 'Sign in to your account'}
         </h2>
         <p className="mt-2 text-center text-sm text-gray-600">
-          {isSignUp ? 'Only approved employees can register' : 'Welcome back to Reaching Roots Foundation'}
+          {isSignUp ? 'Only approved employees can register' : 'Welcome back to Rewired Roots Foundation'}
         </p>
       </div>
 

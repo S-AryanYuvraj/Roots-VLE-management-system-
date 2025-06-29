@@ -12,7 +12,7 @@ export async function GET() {
         lastName: 'User',
         email: 'admin@reachingroots.org',
         phone: '+91-9876543210',
-        organization: 'Reaching Roots Foundation',
+        organization: 'Rewired Roots Foundation',
         role: 'admin',
         password: 'admin123' // In production, this should be hashed
       };

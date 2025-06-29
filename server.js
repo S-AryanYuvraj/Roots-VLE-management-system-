@@ -420,14 +420,14 @@ app.post('/voice', (req, res) => {
   try {
     console.log('Voice endpoint called with body:', req.body);
     
-    const twiml = new twilio.twiml.VoiceResponse();
-    const caller = req.body.From;
-    const vle = vleData[caller] || { "VLE Name": "Aadya", "Machine Details": "your machine" };
+  const twiml = new twilio.twiml.VoiceResponse();
+  const caller = req.body.From;
+  const vle = vleData[caller] || { "VLE Name": "Aadya", "Machine Details": "your machine" };
     
     console.log('VLE data for caller:', caller, vle);
     console.log('Farmer prompts available:', farmerPrompts.length);
     
-    twiml.say(`Hi, this is ${vle["VLE Name"]} with ${vle["Machine Details"]}.`);
+  twiml.say(`Hi, this is ${vle["VLE Name"]} with ${vle["Machine Details"]}.`);
     
     if (!farmerPrompts || !farmerPrompts[0]) {
       console.error('Farmer prompts not available');
@@ -437,14 +437,14 @@ app.post('/voice', (req, res) => {
       return;
     }
     
-    const gather = twiml.gather({
-      input: farmerPrompts[0].type,
-      timeout: 5,
-      action: '/process?step=0&farmerIdx=0',
-      method: 'POST'
-    });
-    gather.say(farmerPrompts[0].text);
-    twiml.say('We didn\'t receive any input. Goodbye!');
+  const gather = twiml.gather({
+    input: farmerPrompts[0].type,
+    timeout: 5,
+    action: '/process?step=0&farmerIdx=0',
+    method: 'POST'
+  });
+  gather.say(farmerPrompts[0].text);
+  twiml.say('We didn\'t receive any input. Goodbye!');
     
     const twimlString = twiml.toString();
     console.log('Generated TwiML:', twimlString);
@@ -457,8 +457,8 @@ app.post('/voice', (req, res) => {
     // Send a simple error response
     const twiml = new twilio.twiml.VoiceResponse();
     twiml.say('An error occurred. Please try again later. Goodbye.');
-    res.type('text/xml');
-    res.send(twiml.toString());
+  res.type('text/xml');
+  res.send(twiml.toString());
   }
 });
 
@@ -468,116 +468,116 @@ app.post('/process', async (req, res) => {
     console.log('Process endpoint called with body:', req.body);
     console.log('Process endpoint called with query:', req.query);
     
-    const callerNumber = req.body.From;
-    const step = parseInt(req.query.step, 10) || 0; // 0-3 for farmer prompts, 4 for anotherPrompt
-    const farmerIdx = parseInt(req.query.farmerIdx, 10) || 0;
-    let farmers = [];
-    if (req.query.farmers) {
-      farmers = JSON.parse(decodeURIComponent(req.query.farmers));
-    }
-    let currentFarmer = req.query.currentFarmer ? JSON.parse(decodeURIComponent(req.query.currentFarmer)) : [];
+  const callerNumber = req.body.From;
+  const step = parseInt(req.query.step, 10) || 0; // 0-3 for farmer prompts, 4 for anotherPrompt
+  const farmerIdx = parseInt(req.query.farmerIdx, 10) || 0;
+  let farmers = [];
+  if (req.query.farmers) {
+    farmers = JSON.parse(decodeURIComponent(req.query.farmers));
+  }
+  let currentFarmer = req.query.currentFarmer ? JSON.parse(decodeURIComponent(req.query.currentFarmer)) : [];
 
     console.log('Processing step:', step, 'for caller:', callerNumber);
 
-    let answer;
-    if (step < 4) {
-      // Farmer prompts
-      const currentQ = farmerPrompts[step];
-      if (currentQ.type === 'speech') {
-        answer = req.body.SpeechResult || '';
-      } else {
-        answer = req.body.Digits || '';
-        if (step === 2) answer = serviceTypeMap[answer] || answer;
-        if (step === 3) answer = incomeRangeMap[answer] || answer;
+  let answer;
+  if (step < 4) {
+    // Farmer prompts
+    const currentQ = farmerPrompts[step];
+    if (currentQ.type === 'speech') {
+      answer = req.body.SpeechResult || '';
+    } else {
+      answer = req.body.Digits || '';
+      if (step === 2) answer = serviceTypeMap[answer] || answer;
+      if (step === 3) answer = incomeRangeMap[answer] || answer;
+    }
+    currentFarmer.push(answer);
+    // If not last farmer prompt, ask next
+    if (step < 3) {
+      const nextStep = step + 1;
+      const twiml = new twilio.twiml.VoiceResponse();
+      const gather = twiml.gather({
+        input: farmerPrompts[nextStep].type,
+        timeout: 5,
+        numDigits: farmerPrompts[nextStep].numDigits,
+        action: `/process?step=${nextStep}&farmerIdx=${farmerIdx}&farmers=${encodeURIComponent(JSON.stringify(farmers))}&currentFarmer=${encodeURIComponent(JSON.stringify(currentFarmer))}`,
+        method: 'POST'
+      });
+      gather.say(farmerPrompts[nextStep].text);
+      twiml.say('We didn\'t receive any input. Goodbye!');
+      res.type('text/xml');
+      res.send(twiml.toString());
+      return;
+    } else {
+      // After last farmer prompt, ask if another farmer
+      const twiml = new twilio.twiml.VoiceResponse();
+      const gather = twiml.gather({
+        input: anotherPrompt.type,
+        timeout: 5,
+        numDigits: anotherPrompt.numDigits,
+        action: `/process?step=4&farmerIdx=${farmerIdx}&farmers=${encodeURIComponent(JSON.stringify(farmers))}&currentFarmer=${encodeURIComponent(JSON.stringify(currentFarmer))}`,
+        method: 'POST'
+      });
+      gather.say(anotherPrompt.text);
+      twiml.say('We didn\'t receive any input. Goodbye!');
+      res.type('text/xml');
+      res.send(twiml.toString());
+      return;
+    }
+  } else if (step === 4) {
+    // After anotherPrompt
+    const another = req.body.Digits;
+    // Add the just-completed farmer
+    if (currentFarmer.length === 4) {
+      farmers.push({
+        name: currentFarmer[0],
+        phone: currentFarmer[1],
+        service: currentFarmer[2],
+        income: currentFarmer[3]
+      });
+    }
+    if (another === '1') {
+      // Start next farmer
+      const twiml = new twilio.twiml.VoiceResponse();
+      const gather = twiml.gather({
+        input: farmerPrompts[0].type,
+        timeout: 5,
+        action: `/process?step=0&farmerIdx=${farmerIdx + 1}&farmers=${encodeURIComponent(JSON.stringify(farmers))}`,
+        method: 'POST'
+      });
+      gather.say(farmerPrompts[0].text);
+      twiml.say('We didn\'t receive any input. Goodbye!');
+      res.type('text/xml');
+      res.send(twiml.toString());
+      return;
+    } else {
+      // End call, store all farmers
+      let totalIncome = 0;
+      for (const f of farmers) {
+        totalIncome += incomeRangeMid[f.income] || 0;
       }
-      currentFarmer.push(answer);
-      // If not last farmer prompt, ask next
-      if (step < 3) {
-        const nextStep = step + 1;
-        const twiml = new twilio.twiml.VoiceResponse();
-        const gather = twiml.gather({
-          input: farmerPrompts[nextStep].type,
-          timeout: 5,
-          numDigits: farmerPrompts[nextStep].numDigits,
-          action: `/process?step=${nextStep}&farmerIdx=${farmerIdx}&farmers=${encodeURIComponent(JSON.stringify(farmers))}&currentFarmer=${encodeURIComponent(JSON.stringify(currentFarmer))}`,
-          method: 'POST'
-        });
-        gather.say(farmerPrompts[nextStep].text);
-        twiml.say('We didn\'t receive any input. Goodbye!');
-        res.type('text/xml');
-        res.send(twiml.toString());
-        return;
-      } else {
-        // After last farmer prompt, ask if another farmer
-        const twiml = new twilio.twiml.VoiceResponse();
-        const gather = twiml.gather({
-          input: anotherPrompt.type,
-          timeout: 5,
-          numDigits: anotherPrompt.numDigits,
-          action: `/process?step=4&farmerIdx=${farmerIdx}&farmers=${encodeURIComponent(JSON.stringify(farmers))}&currentFarmer=${encodeURIComponent(JSON.stringify(currentFarmer))}`,
-          method: 'POST'
-        });
-        gather.say(anotherPrompt.text);
-        twiml.say('We didn\'t receive any input. Goodbye!');
-        res.type('text/xml');
-        res.send(twiml.toString());
-        return;
-      }
-    } else if (step === 4) {
-      // After anotherPrompt
-      const another = req.body.Digits;
-      // Add the just-completed farmer
-      if (currentFarmer.length === 4) {
-        farmers.push({
-          name: currentFarmer[0],
-          phone: currentFarmer[1],
-          service: currentFarmer[2],
-          income: currentFarmer[3]
-        });
-      }
-      if (another === '1') {
-        // Start next farmer
-        const twiml = new twilio.twiml.VoiceResponse();
-        const gather = twiml.gather({
-          input: farmerPrompts[0].type,
-          timeout: 5,
-          action: `/process?step=0&farmerIdx=${farmerIdx + 1}&farmers=${encodeURIComponent(JSON.stringify(farmers))}`,
-          method: 'POST'
-        });
-        gather.say(farmerPrompts[0].text);
-        twiml.say('We didn\'t receive any input. Goodbye!');
-        res.type('text/xml');
-        res.send(twiml.toString());
-        return;
-      } else {
-        // End call, store all farmers
-        let totalIncome = 0;
-        for (const f of farmers) {
-          totalIncome += incomeRangeMid[f.income] || 0;
+      const vle = vleData[callerNumber] || { "VLE Name": "Aadya", "Machine Details": "your machine" };
+      try {
+        if (db) {
+          await db.collection('ivr_responses').insertOne({
+            callerNumber,
+            timestamp: new Date(),
+            vle,
+            farmers,
+            totalIncome
+          });
+          console.log('Response saved to MongoDB:', { callerNumber, farmers, totalIncome });
+        } else {
+          console.error('MongoDB not connected, could not save response');
         }
-        const vle = vleData[callerNumber] || { "VLE Name": "Aadya", "Machine Details": "your machine" };
-        try {
-          if (db) {
-            await db.collection('ivr_responses').insertOne({
-              callerNumber,
-              timestamp: new Date(),
-              vle,
-              farmers,
-              totalIncome
-            });
-            console.log('Response saved to MongoDB:', { callerNumber, farmers, totalIncome });
-          } else {
-            console.error('MongoDB not connected, could not save response');
-          }
-        } catch (err) {
-          console.error('Error saving to MongoDB:', err);
-        }
-        const twiml = new twilio.twiml.VoiceResponse();
-        twiml.say('Thank you. Your responses have been recorded. Goodbye!');
-        res.type('text/xml');
-        res.send(twiml.toString());
-        return;
+      } catch (err) {
+        console.error('Error saving to MongoDB:', err);
       }
+      const twiml = new twilio.twiml.VoiceResponse();
+      twiml.say('Thank you. Your responses have been recorded. Goodbye!');
+      res.type('text/xml');
+      res.send(twiml.toString());
+      return;
+    }
     }
   } catch (error) {
     console.error('Error in process endpoint:', error);
@@ -732,12 +732,12 @@ app.post('/twilio/onboard', async (req, res) => {
   const twiml = new twilio.twiml.VoiceResponse();
   try {
     let questionIdx = parseInt(req.query.q, 10) || 0;
-    let answers = [];
+  let answers = [];
     let language = 'english'; // default
 
-    if (req.query.answers) {
-      answers = JSON.parse(decodeURIComponent(req.query.answers));
-    }
+  if (req.query.answers) {
+    answers = JSON.parse(decodeURIComponent(req.query.answers));
+  }
 
     // Language selection step
     if (questionIdx === 0) {
@@ -772,7 +772,7 @@ app.post('/twilio/onboard', async (req, res) => {
     if (onboardingIdx < onboardingQuestions.length) {
       const currentQuestion = onboardingQuestions[onboardingIdx];
       // Get answer from previous question and map it if it's DTMF
-      let answer = req.body.SpeechResult || req.body.Digits || '';
+  let answer = req.body.SpeechResult || req.body.Digits || '';
       if (onboardingIdx > 0 && answer) {
         if (currentQuestion.type === 'dtmf' && req.body.Digits) {
           answer = mapDTMFResponse(onboardingIdx - 1, req.body.Digits);
@@ -782,8 +782,8 @@ app.post('/twilio/onboard', async (req, res) => {
       const gatherOptions = {
         input: currentQuestion.type,
         timeout: currentQuestion.type === 'speech' ? 15 : 10,
-        action: `/twilio/onboard?q=${questionIdx + 1}&answers=${encodeURIComponent(JSON.stringify(answers))}`,
-        method: 'POST'
+      action: `/twilio/onboard?q=${questionIdx + 1}&answers=${encodeURIComponent(JSON.stringify(answers))}`,
+      method: 'POST'
       };
       if (currentQuestion.type === 'dtmf') {
         gatherOptions.numDigits = currentQuestion.numDigits;
@@ -791,7 +791,7 @@ app.post('/twilio/onboard', async (req, res) => {
       const gather = twiml.gather(gatherOptions);
       if (language === 'hindi') {
         gather.say(currentQuestion.hindi, { language: 'hi-IN' });
-      } else {
+  } else {
         gather.say(currentQuestion.english, { language: 'en-US' });
       }
       res.type('text/xml');
@@ -841,9 +841,9 @@ app.post('/twilio/onboard', async (req, res) => {
       } else {
         twiml.say('Your application has not been accepted at this time. Please improve your qualifications and apply again in the future. Thank you!', { language: 'en-US' });
       }
-    }
-    res.type('text/xml');
-    res.send(twiml.toString());
+  }
+  res.type('text/xml');
+  res.send(twiml.toString());
   } catch (e) {
     console.error('Twilio Onboard Error:', e);
     twiml.say('We are sorry, an application error has occurred. Please try again later.');

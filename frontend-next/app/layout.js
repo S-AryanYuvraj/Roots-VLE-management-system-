@@ -6,7 +6,7 @@ import ErrorBoundary from "../components/ErrorBoundary.js";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata = {
-  title: "Reaching Roots Foundation - Rural Development Platform",
+  title: "Rewired Roots Foundation - Rural Development Platform",
   description: "Empowering rural communities through technology-driven agricultural and entrepreneurial interventions",
 };
 
