@@ -1,6 +1,6 @@
-# VLE Management System with IVR Onboarding
+# VLE Management System - Backend API
 
-A comprehensive system for managing Village Level Entrepreneurs (VLEs) with automated IVR onboarding and evaluation.
+A comprehensive backend API system for managing Village Level Entrepreneurs (VLEs) with automated IVR onboarding and evaluation.
 
 ## Features
 
@@ -20,12 +20,6 @@ A comprehensive system for managing Village Level Entrepreneurs (VLEs) with auto
 - **Experience** (Technical experience preferred)
 - **Interest Area** (Service-oriented preferred)
 
-### 🎨 Modern Next.js Frontend
-- **Dashboard**: Real-time VLE statistics and evaluation metrics
-- **Registration**: User-friendly farmer registration form
-- **Progress Monitoring**: Detailed VLE performance tracking
-- **Responsive Design**: Mobile-friendly interface
-
 ### 📞 IVR Integration
 - **Bilingual Support**: Hindi and English voice prompts
 - **Multiple Choice**: DTMF-based responses for clarity
@@ -36,17 +30,17 @@ A comprehensive system for managing Village Level Entrepreneurs (VLEs) with auto
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Next.js       │    │   Express       │    │   MongoDB       │
-│   Frontend      │◄──►│   Backend       │◄──►│   Database      │
-│   (Port 3001)   │    │   (Port 3000)   │    │                 │
+│   Express       │    │   MongoDB       │    │   Twilio        │
+│   Backend API   │◄──►│   Database      │    │   IVR Calls     │
+│   (Port 3000)   │    │                 │    │                 │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
-         │                       │
-         │                       │
-         ▼                       ▼
-┌─────────────────┐    ┌─────────────────┐
-│   Browser       │    │   Twilio        │
-│   Interface     │    │   IVR Calls     │
-└─────────────────┘    └─────────────────┘
+         │
+         │
+         ▼
+┌─────────────────┐
+│   REST API      │
+│   Endpoints     │
+└─────────────────┘
 ```
 
 ## Quick Start
@@ -62,7 +56,7 @@ A comprehensive system for managing Village Level Entrepreneurs (VLEs) with auto
    ```bash
    git clone <repository-url>
    cd reachingroots
-   npm run install:all
+   npm install
    ```
 
 2. **Environment Setup**
@@ -71,42 +65,34 @@ A comprehensive system for managing Village Level Entrepreneurs (VLEs) with auto
    # Edit .env with your credentials
    ```
 
-3. **Start the System**
+3. **Start the Server**
    ```bash
-   # Start both backend and frontend
-   npm run dev:full
+   # Start in development mode
+   npm run dev
    
-   # Or start individually:
-   npm run dev          # Backend only (Port 3000)
-   npm run frontend     # Frontend only (Port 3001)
+   # Start in production mode
+   npm start
    ```
 
 ### Access Points
 
-- **Main Dashboard**: http://localhost:3001
-- **Farmer Registration**: http://localhost:3001/register
-- **VLE Progress**: http://localhost:3001/vle-progress
 - **Backend API**: http://localhost:3000
+- **API Documentation**: See `API_DOCUMENTATION.md`
 
 ## VLE Evaluation Process
 
-### 1. Farmer Registration
-- FPO/NGO registers farmer with basic details
-- System stores registration in MongoDB
-- Triggers IVR call to farmer's phone
-
-### 2. IVR Onboarding
+### 1. IVR Onboarding
 - 13 questions in Hindi and English
 - Multiple choice responses (Press 1, 2, 3...)
 - Real-time answer collection
 
-### 3. Automated Evaluation
+### 2. Automated Evaluation
 - **Scoring System**: Each criteria scored 0-10
 - **Weighted Calculation**: Total score converted to percentage
 - **Acceptance Criteria**: 70% threshold + critical requirements
 - **Feedback Generation**: Detailed evaluation report
 
-### 4. Result Processing
+### 3. Result Processing
 - **Accepted VLEs**: Profile created, training scheduled
 - **Rejected Candidates**: Feedback provided for improvement
 - **Database Update**: Status and evaluation stored
@@ -118,17 +104,17 @@ A comprehensive system for managing Village Level Entrepreneurs (VLEs) with auto
 - `GET /api/vle-list` - List of accepted VLEs
 - `GET /api/evaluation-stats` - Detailed evaluation metrics
 
-### Registration
-- `POST /api/register-farmer` - Register new farmer
-
 ### IVR Integration
-- `POST /twilio/onboard` - Handle IVR onboarding calls
+- `POST /voice` - Handle IVR voice calls
+- `POST /process` - Process DTMF inputs
+- `POST /call` - Initiate outbound calls
+
+### Service Management
+- `GET /api/service-reports` - Get service reports
+- `POST /api/add-service-report` - Add service report
+- `POST /api/initiate-weekly-call` - Initiate weekly call
 
 ## Database Collections
-
-### `farmer_registrations`
-- Basic farmer information
-- Registration status and evaluation results
 
 ### `onboarded_vles`
 - Complete onboarding responses
@@ -160,60 +146,36 @@ A comprehensive system for managing Village Level Entrepreneurs (VLEs) with auto
 - Workshop Space: Must have (0 or 10 points)
 - Travel Willingness: Must be willing (3 or 10 points)
 
-## Frontend Features
-
-### Dashboard
-- Real-time VLE statistics
-- Acceptance rate visualization
-- Score distribution charts
-- Top performing criteria
-
-### Registration Form
-- Comprehensive farmer details
-- Form validation
-- Success feedback
-- Process explanation
-
-### VLE Progress
-- Individual VLE performance
-- Weekly activity tracking
-- Detailed evaluation breakdown
-- Interactive data tables
-
 ## Testing the System
 
-### 1. Register a Farmer
-1. Go to http://localhost:3001/register
-2. Fill in farmer details
-3. Submit registration
-4. Check MongoDB for stored data
-
-### 2. Test IVR Onboarding
-1. Use Twilio webhook URL: `http://your-domain/twilio/onboard`
+### 1. Test IVR Onboarding
+1. Use Twilio webhook URL: `http://your-domain/voice`
 2. Call the registered number
 3. Answer the 13 questions
-4. Check evaluation results
+4. Check evaluation results via API
 
-### 3. Monitor Progress
-1. View dashboard at http://localhost:3001
-2. Check VLE progress at http://localhost:3001/vle-progress
-3. Review evaluation statistics
+### 2. API Testing
+1. Test VLE statistics: `GET http://localhost:3000/api/vle-stats`
+2. Test VLE list: `GET http://localhost:3000/api/vle-list`
+3. Test evaluation stats: `GET http://localhost:3000/api/evaluation-stats`
+
+### 3. Service Report Testing
+1. Add service report: `POST http://localhost:3000/api/add-service-report`
+2. Get service reports: `GET http://localhost:3000/api/service-reports`
 
 ## Environment Variables
 
 ```env
-# MongoDB
-MONGODB_URI=mongodb://localhost:27017/vle_system
-
-# Twilio
-TWILIO_ACCOUNT_SID=your_account_sid
-TWILIO_AUTH_TOKEN=your_auth_token
-TWILIO_PHONE_NUMBER=your_twilio_number
-
-# Server
-PORT=3000
-NODE_ENV=development
+TWILIO_ACCOUNT_SID=your_twilio_account_sid
+TWILIO_AUTH_TOKEN=your_twilio_auth_token
+TWILIO_PHONE_NUMBER=your_twilio_phone_number
+MONGODB_URI=your_mongodb_connection_string
+BASE_URL=your_base_url_for_webhooks
 ```
+
+## API Documentation
+
+For detailed API documentation, see `API_DOCUMENTATION.md`
 
 ## Contributing
 
