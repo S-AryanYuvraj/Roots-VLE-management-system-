@@ -4,13 +4,17 @@ const bodyParser = require('body-parser');
 const twilio = require('twilio');
 const fs = require('fs');
 const { MongoClient } = require('mongodb');
+const cors = require('cors');
+const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
+app.use(cors());
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
 const accountSid = process.env.TWILIO_ACCOUNT_SID;
 const authToken = process.env.TWILIO_AUTH_TOKEN;
@@ -56,6 +60,337 @@ const incomeRangeMap = {
   '4': '₹9,001 to ₹12,000',
   '5': '₹12,001 to ₹15,000'
 };
+
+// Hindi onboarding questions (IVR) - Updated with multiple choice options and reduced count
+const onboardingQuestions = [
+  {
+    hindi: 'कृपया अपना नाम बताएं।',
+    english: 'Please tell us your name.',
+    type: 'speech'
+  },
+  {
+    hindi: 'आपकी आयु क्या है?  1 अगर 18 से 25 साल,  2 अगर 26 से 35 साल,  3 अगर 36 से 45 साल,  4 अगर 46 से 55 साल,  5 अगर 55 साल से ऊपर',
+    english: 'What is your age? Press 1 for 18 to 25 years, Press 2 for 26 to 35 years, Press 3 for 36 to 45 years, Press 4 for 46 to 55 years, Press 5 for above 55 years',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'आपकी शैक्षिक योग्यता क्या है? प्रेस 1 प्राथमिक के लिए, प्रेस 2 माध्यमिक के लिए, प्रेस 3 उच्च माध्यमिक के लिए, प्रेस 4 स्नातक के लिए, प्रेस 5 स्नातकोत्तर के लिए',
+    english: 'What is your educational qualification? Press 1 for Primary, Press 2 for Secondary, Press 3 for Higher Secondary, Press 4 for Graduate',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'आपके पास कितनी ज़मीन है? प्रेस 1 अगर कोई ज़मीन नहीं, प्रेस 2 अगर 1 से 2 एकड़, प्रेस 3 अगर 3 से 5 एकड़, प्रेस 4 अगर 6 से 10 एकड़, प्रेस 5 अगर 10 एकड़ से ज्यादा',
+    english: 'How much land do you own? Press 1 for no land, Press 2 for 1 to 2 acres, Press 3 for 3 to 5 acres, Press 4 for 6 to 10 acres, Press 5 for more than 10 acres',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'आपका लिंग क्या है? प्रेस 1 पुरुष के लिए, प्रेस 2 महिला के लिए, प्रेस 3 अन्य के लिए',
+    english: 'What is your gender? Press 1 for Male, Press 2 for Female',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'आप किस राज्य से हैं? प्रेस 1 उत्तर प्रदेश के लिए, प्रेस 2 बिहार के लिए, प्रेस 3 मध्य प्रदेश के लिए, प्रेस 4 राजस्थान के लिए, प्रेस 5 अन्य के लिए',
+    english: 'Which state are you from? Press 1 for Uttar Pradesh, Press 2 for Bihar, Press 3 for Madhya Pradesh, Press 4 for Rajasthan, Press 5 for Other',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'आपकी आय का मुख्य स्रोत क्या है? प्रेस 1 कृषि और संबंधित गतिविधियों के लिए, प्रेस 2 छोटा व्यवसाय के लिए, प्रेस 3 मजदूरी के लिए',
+    english: 'What is your primary source of income? Press 1 for farming and allied activities, Press 2 for small business, Press 3 for wage labour',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'आपकी श्रेणी क्या है? प्रेस 1 इलेक्ट्रिशियन के लिए, प्रेस 2 मैकेनिक के लिए, प्रेस 3 पूर्व अनुभव के लिए, प्रेस 4 रिटर्न माइग्रेंट के लिए, प्रेस 5 आईटीआई या डिप्लोमा के लिए, प्रेस 6 अन्य के लिए',
+    english: 'What is your category? Press 1 for Electrician, Press 2 for Mechanic, Press 3 for Past experience, Press 4 for Return migrant, Press 5 for ITI/Diploma, Press 6 for Other',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'क्या आपके पास कार्यशाला के लिए जगह है? प्रेस 1 हाँ के लिए, प्रेस 2 नहीं के लिए',
+    english: 'Do you have space for a workshop? Press 1 for Yes, Press 2 for No',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'क्या आप यात्रा के लिए तैयार हैं? प्रेस 1 हाँ के लिए, प्रेस 2 नहीं के लिए',
+    english: 'Are you willing to travel? Press 1 for Yes, Press 2 for No',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'क्या आपके पास मैकेनिकल या इलेक्ट्रिकल का अनुभव है? प्रेस 1 मैकेनिकल के लिए, प्रेस 2 इलेक्ट्रिकल के लिए, प्रेस 3 दोनों के लिए, प्रेस 4 कोई नहीं के लिए',
+    english: 'Do you have mechanical or electrical experience? Press 1 for Mechanical, Press 2 for Electrical, Press 3 for Both, Press 4 for None',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'आप किस क्षेत्र में रुचि रखते हैं? प्रेस 1 बिक्री के लिए, प्रेस 2 सेवा के लिए, प्रेस 3 कस्टमाइज के लिए, प्रेस 4 कस्टम हायरिंग के लिए',
+    english: 'Which area are you interested in? Press 1 for Sales, Press 2 for Service, Press 3 for Customize, Press 4 for Custom hiring',
+    type: 'dtmf',
+    numDigits: 1
+  },
+  {
+    hindi: 'कौन सा उपकरण या मशीनरी खरीदना चाहते हैं? प्रेस 1 ट्रैक्टर के लिए, प्रेस 2 पंप सेट के लिए, प्रेस 3 थ्रेशर के लिए, प्रेस 4 अन्य के लिए',
+    english: 'Which equipment or machinery do you want to purchase? Press 1 for Tractor, Press 2 for Pump set, Press 3 for Thresher, Press 4 for Other',
+    type: 'dtmf',
+    numDigits: 1
+  }
+];
+
+// Mappings for DTMF answersf
+const ageMap = {
+  '1': '18-25 years',
+  '2': '26-35 years', 
+  '3': '36-45 years',
+  '4': '46-55 years',
+  '5': 'Above 55 years'
+};
+
+const educationMap = {
+  '1': 'Primary',
+  '2': 'Secondary',
+  '3': 'Higher Secondary',
+  '4': 'Graduate',
+  '5': 'Post Graduate'
+};
+
+const landMap = {
+  '1': 'No land',
+  '2': '1-2 acres',
+  '3': '3-5 acres',
+  '4': '6-10 acres',
+  '5': 'More than 10 acres'
+};
+
+const genderMap = {
+  '1': 'Male',
+  '2': 'Female',
+  '3': 'Other'
+};
+
+const stateMap = {
+  '1': 'Uttar Pradesh',
+  '2': 'Bihar',
+  '3': 'Madhya Pradesh',
+  '4': 'Rajasthan',
+  '5': 'Other'
+};
+
+const incomeSourceMap = {
+  '1': 'Farming and allied activities',
+  '2': 'Small business',
+  '3': 'Wage labour'
+};
+
+const categoryMap = {
+  '1': 'Electrician',
+  '2': 'Mechanic',
+  '3': 'Past experience',
+  '4': 'Return migrant',
+  '5': 'ITI/Diploma',
+  '6': 'Other'
+};
+
+const yesNoMap = {
+  '1': 'Yes',
+  '2': 'No'
+};
+
+const experienceMap = {
+  '1': 'Mechanical',
+  '2': 'Electrical',
+  '3': 'Both',
+  '4': 'None'
+};
+
+const interestMap = {
+  '1': 'Sales',
+  '2': 'Service',
+  '3': 'Customize',
+  '4': 'Custom hiring'
+};
+
+const equipmentMap = {
+  '1': 'Tractor',
+  '2': 'Pump set',
+  '3': 'Thresher',
+  '4': 'Other'
+};
+
+// VLE Evaluation Criteria and Scoring System
+const vleEvaluationCriteria = {
+  // Age criteria (prefer 18-45 age group)
+  age: {
+    '18-25 years': 8,
+    '26-35 years': 10,
+    '36-45 years': 8,
+    '46-55 years': 6,
+    'Above 55 years': 4
+  },
+  
+  // Education criteria (prefer higher education)
+  education: {
+    'Primary': 4,
+    'Secondary': 6,
+    'Higher Secondary': 8,
+    'Graduate': 10,
+    'Post Graduate': 10
+  },
+  
+  // Land ownership (prefer some land ownership)
+  land: {
+    'No land': 3,
+    '1-2 acres': 6,
+    '3-5 acres': 8,
+    '6-10 acres': 9,
+    'More than 10 acres': 10
+  },
+  
+  // Category criteria (prefer technical background)
+  category: {
+    'Electrician': 10,
+    'Mechanic': 10,
+    'Past experience': 8,
+    'Return migrant': 7,
+    'ITI/Diploma': 9,
+    'Other': 5
+  },
+  
+  // Workshop space (critical requirement)
+  workshopSpace: {
+    'Yes': 10,
+    'No': 0
+  },
+  
+  // Travel willingness (important for VLE role)
+  travelWillingness: {
+    'Yes': 10,
+    'No': 3
+  },
+  
+  // Experience criteria (prefer technical experience)
+  experience: {
+    'Mechanical': 8,
+    'Electrical': 8,
+    'Both': 10,
+    'None': 2
+  },
+  
+  // Interest area (prefer service-oriented)
+  interestArea: {
+    'Sales': 7,
+    'Service': 10,
+    'Customize': 8,
+    'Custom hiring': 9
+  }
+};
+
+// VLE Evaluation function
+function evaluateVLE(answers) {
+  let totalScore = 0;
+  let maxPossibleScore = 0;
+  const evaluation = {
+    scores: {},
+    totalScore: 0,
+    maxScore: 0,
+    percentage: 0,
+    status: 'rejected',
+    feedback: []
+  };
+
+  // Evaluate each answer based on criteria
+  if (answers.length >= 13) {
+    // Age evaluation (index 1)
+    const ageScore = vleEvaluationCriteria.age[answers[1]] || 0;
+    evaluation.scores.age = { value: answers[1], score: ageScore, max: 10 };
+    totalScore += ageScore;
+    maxPossibleScore += 10;
+
+    // Education evaluation (index 2)
+    const educationScore = vleEvaluationCriteria.education[answers[2]] || 0;
+    evaluation.scores.education = { value: answers[2], score: educationScore, max: 10 };
+    totalScore += educationScore;
+    maxPossibleScore += 10;
+
+    // Land evaluation (index 3)
+    const landScore = vleEvaluationCriteria.land[answers[3]] || 0;
+    evaluation.scores.land = { value: answers[3], score: landScore, max: 10 };
+    totalScore += landScore;
+    maxPossibleScore += 10;
+
+    // Category evaluation (index 7)
+    const categoryScore = vleEvaluationCriteria.category[answers[7]] || 0;
+    evaluation.scores.category = { value: answers[7], score: categoryScore, max: 10 };
+    totalScore += categoryScore;
+    maxPossibleScore += 10;
+
+    // Workshop space evaluation (index 8)
+    const workshopScore = vleEvaluationCriteria.workshopSpace[answers[8]] || 0;
+    evaluation.scores.workshopSpace = { value: answers[8], score: workshopScore, max: 10 };
+    totalScore += workshopScore;
+    maxPossibleScore += 10;
+
+    // Travel willingness evaluation (index 9)
+    const travelScore = vleEvaluationCriteria.travelWillingness[answers[9]] || 0;
+    evaluation.scores.travelWillingness = { value: answers[9], score: travelScore, max: 10 };
+    totalScore += travelScore;
+    maxPossibleScore += 10;
+
+    // Experience evaluation (index 10)
+    const experienceScore = vleEvaluationCriteria.experience[answers[10]] || 0;
+    evaluation.scores.experience = { value: answers[10], score: experienceScore, max: 10 };
+    totalScore += experienceScore;
+    maxPossibleScore += 10;
+
+    // Interest area evaluation (index 11)
+    const interestScore = vleEvaluationCriteria.interestArea[answers[11]] || 0;
+    evaluation.scores.interestArea = { value: answers[11], score: interestScore, max: 10 };
+    totalScore += interestScore;
+    maxPossibleScore += 10;
+  }
+
+  evaluation.totalScore = totalScore;
+  evaluation.maxScore = maxPossibleScore;
+  evaluation.percentage = maxPossibleScore > 0 ? Math.round((totalScore / maxPossibleScore) * 100) : 0;
+
+  // Determine acceptance criteria
+  const acceptanceThreshold = 70; // 70% score required
+  const criticalCriteria = ['workshopSpace', 'travelWillingness'];
+  
+  // Check if critical criteria are met
+  const criticalCriteriaMet = criticalCriteria.every(criteria => {
+    const score = evaluation.scores[criteria];
+    return score && score.score >= 5; // At least 5/10 for critical criteria
+  });
+
+  // Determine status
+  if (evaluation.percentage >= acceptanceThreshold && criticalCriteriaMet) {
+    evaluation.status = 'accepted';
+    evaluation.feedback.push('Congratulations! You meet the VLE criteria.');
+  } else {
+    evaluation.status = 'rejected';
+    if (evaluation.percentage < acceptanceThreshold) {
+      evaluation.feedback.push(`Your overall score (${evaluation.percentage}%) is below the required threshold (${acceptanceThreshold}%).`);
+    }
+    if (!criticalCriteriaMet) {
+      evaluation.feedback.push('You do not meet critical requirements (workshop space or travel willingness).');
+    }
+  }
+
+  // Add specific feedback based on scores
+  Object.entries(evaluation.scores).forEach(([criteria, data]) => {
+    if (data.score < 5) {
+      evaluation.feedback.push(`Consider improving your ${criteria.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
+    }
+  });
+
+  return evaluation;
+}
 
 // MongoDB setup
 const mongoUri = 'mongodb+srv://Team43:CFG2025@cluster0.lpzb7ta.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0';
@@ -241,6 +576,520 @@ app.get('/', (req, res) => {
       call: 'POST /call'
     }
   });
+});
+
+// Farmer registration route - Updated
+app.post('/register-farmer', async (req, res) => {
+  const { name, phone, organization } = req.body;
+  
+  if (!phone || !name) {
+    return res.status(400).json({ error: 'Name and phone number are required' });
+  }
+
+  // Validate phone number format
+  if (!/^[0-9]{10}$/.test(phone)) {
+    return res.status(400).json({ error: 'Please provide a valid 10-digit phone number' });
+  }
+
+  try {
+    // Save registration to DB
+    if (db) {
+      await db.collection('farmer_registrations').insertOne({ 
+        name, 
+        phone, 
+        organization,
+        status: 'pending',
+        timestamp: new Date() 
+      });
+    }
+
+    // Trigger Twilio call
+    const call = await client.calls.create({
+      url: `${process.env.BASE_URL}/twilio/onboard`,
+      to: `+91${phone}`,
+      from: process.env.TWILIO_PHONE_NUMBER
+    });
+
+    console.log(`Call initiated to ${phone} with SID: ${call.sid}`);
+    
+    res.json({ 
+      message: 'Farmer registration successful and IVR call initiated',
+      callSid: call.sid,
+      phone: phone
+    });
+  } catch (err) {
+    console.error('Error in farmer registration:', err);
+    res.status(500).json({ 
+      error: 'Failed to register farmer or initiate call', 
+      details: err.message 
+    });
+  }
+});
+
+// Twilio IVR onboarding route - Updated with VLE evaluation
+app.post('/twilio/onboard', async (req, res) => {
+  const questionIdx = parseInt(req.query.q, 10) || 0;
+  let answers = [];
+  
+  if (req.query.answers) {
+    answers = JSON.parse(decodeURIComponent(req.query.answers));
+  }
+
+  // Get answer from previous question and map it if it's DTMF
+  let answer = req.body.SpeechResult || req.body.Digits || '';
+  if (questionIdx > 0 && answer) {
+    const currentQuestion = onboardingQuestions[questionIdx - 1];
+    if (currentQuestion.type === 'dtmf' && req.body.Digits) {
+      // Map DTMF response to meaningful value
+      answer = mapDTMFResponse(questionIdx - 1, req.body.Digits);
+    }
+    answers.push(answer);
+  }
+
+  const twiml = new twilio.twiml.VoiceResponse();
+
+  if (questionIdx < onboardingQuestions.length) {
+    const currentQuestion = onboardingQuestions[questionIdx];
+    
+    // Configure gather based on question type
+    const gatherOptions = {
+      input: currentQuestion.type,
+      timeout: currentQuestion.type === 'speech' ? 15 : 10,
+      language: currentQuestion.type === 'speech' ? 'hi-IN' : undefined,
+      action: `/twilio/onboard?q=${questionIdx + 1}&answers=${encodeURIComponent(JSON.stringify(answers))}`,
+      method: 'POST'
+    };
+
+    if (currentQuestion.type === 'dtmf') {
+      gatherOptions.numDigits = currentQuestion.numDigits;
+    }
+
+    const gather = twiml.gather(gatherOptions);
+    
+    // Ask question in Hindi first
+    gather.say(currentQuestion.hindi, { language: 'hi-IN' });
+    
+    // Pause briefly
+    gather.pause({ length: 1 });
+    
+    // Ask the same question in English
+    gather.say(currentQuestion.english, { language: 'en-US' });
+    
+    // If no response, repeat in both languages
+    twiml.say('कोई उत्तर नहीं मिला। कृपया फिर से बताएं।', { language: 'hi-IN' });
+    twiml.pause({ length: 1 });
+    twiml.say('No response received. Please answer again.', { language: 'en-US' });
+  } else {
+    // Evaluate VLE candidate
+    const evaluation = evaluateVLE(answers);
+    
+    // Store all answers and evaluation results
+    try {
+      if (db) {
+        await db.collection('onboarded_vles').insertOne({
+          phone: req.body.From,
+          answers,
+          evaluation,
+          status: evaluation.status,
+          timestamp: new Date(),
+          questionCount: onboardingQuestions.length
+        });
+
+        // Update farmer registration status
+        await db.collection('farmer_registrations').updateOne(
+          { phone: req.body.From.replace('+91', '') },
+          { 
+            $set: { 
+              status: evaluation.status, 
+              onboardedAt: new Date(),
+              evaluation: evaluation
+            } 
+          }
+        );
+      }
+    } catch (e) {
+      console.error('Error saving onboarding data:', e);
+    }
+
+    // Provide feedback based on evaluation
+    if (evaluation.status === 'accepted') {
+      twiml.say('बधाई हो! आप VLE के लिए चयनित हो गए हैं। हम जल्द ही आपसे संपर्क करेंगे और आपको प्रशिक्षण देंगे। धन्यवाद!', { language: 'hi-IN' });
+      twiml.pause({ length: 1 });
+      twiml.say('Congratulations! You have been selected as a VLE. We will contact you soon and provide training. Thank you!', { language: 'en-US' });
+    } else {
+      twiml.say('आपका आवेदन वर्तमान में स्वीकार नहीं किया गया है। कृपया अपनी योग्यता में सुधार करें और भविष्य में फिर से आवेदन करें। धन्यवाद!', { language: 'hi-IN' });
+      twiml.pause({ length: 1 });
+      twiml.say('Your application has not been accepted at this time. Please improve your qualifications and apply again in the future. Thank you!', { language: 'en-US' });
+    }
+  }
+
+  res.type('text/xml');
+  res.send(twiml.toString());
+});
+
+// Function to map DTMF responses to meaningful values
+function mapDTMFResponse(questionIndex, digit) {
+  switch (questionIndex) {
+    case 1: // Age
+      return ageMap[digit] || digit;
+    case 2: // Education
+      return educationMap[digit] || digit;
+    case 3: // Land
+      return landMap[digit] || digit;
+    case 4: // Gender
+      return genderMap[digit] || digit;
+    case 5: // State
+      return stateMap[digit] || digit;
+    case 6: // Income source
+      return incomeSourceMap[digit] || digit;
+    case 7: // Category
+      return categoryMap[digit] || digit;
+    case 8: // Workshop space
+      return yesNoMap[digit] || digit;
+    case 9: // Travel willingness
+      return yesNoMap[digit] || digit;
+    case 10: // Experience
+      return experienceMap[digit] || digit;
+    case 11: // Interest area
+      return interestMap[digit] || digit;
+    case 12: // Equipment
+      return equipmentMap[digit] || digit;
+    default:
+      return digit;
+  }
+}
+
+// Serve the main page
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// Serve the dashboard page
+app.get('/dashboard', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
+});
+
+// API endpoint for dashboard statistics
+app.get('/api/dashboard-stats', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    
+    const totalRegistrations = await db.collection('farmer_registrations').countDocuments();
+    const pendingOnboarding = await db.collection('farmer_registrations').countDocuments({ status: 'pending' });
+    const completedOnboarding = await db.collection('farmer_registrations').countDocuments({ status: 'onboarded' });
+    const successRate = totalRegistrations > 0 ? Math.round((completedOnboarding / totalRegistrations) * 100) : 0;
+    
+    res.json({
+      totalRegistrations,
+      pendingOnboarding,
+      completedOnboarding,
+      successRate
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch dashboard stats', details: err.message });
+  }
+});
+
+// API endpoint for recent registrations
+app.get('/api/registrations', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    
+    const registrations = await db.collection('farmer_registrations')
+      .find({})
+      .sort({ timestamp: -1 })
+      .limit(20)
+      .toArray();
+    
+    res.json(registrations);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch registrations', details: err.message });
+  }
+});
+
+// API endpoint for recent onboarding data
+app.get('/api/onboarding', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    
+    const onboarding = await db.collection('onboarded_vles')
+      .find({})
+      .sort({ timestamp: -1 })
+      .limit(20)
+      .toArray();
+    
+    res.json(onboarding);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch onboarding data', details: err.message });
+  }
+});
+
+// Serve the VLE progress page
+app.get('/vle-progress', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'vle-progress.html'));
+});
+
+// API endpoint for VLE statistics
+app.get('/api/vle-stats', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    
+    const totalVLEs = await db.collection('onboarded_vles').countDocuments({ status: 'accepted' });
+    const rejectedVLEs = await db.collection('onboarded_vles').countDocuments({ status: 'rejected' });
+    const activeVLEs = await db.collection('onboarded_vles').countDocuments({ 
+      status: 'accepted',
+      lastCall: { $exists: true, $ne: null }
+    });
+    const weeklyCalls = await db.collection('weekly_calls').countDocuments();
+    const totalServices = await db.collection('ivr_responses').countDocuments();
+    
+    // Calculate total income from services
+    const services = await db.collection('ivr_responses').find({}).toArray();
+    const totalIncome = services.reduce((sum, service) => {
+      return sum + (service.totalIncome || 0);
+    }, 0);
+    
+    // Calculate acceptance rate
+    const totalApplications = totalVLEs + rejectedVLEs;
+    const acceptanceRate = totalApplications > 0 ? Math.round((totalVLEs / totalApplications) * 100) : 0;
+    
+    res.json({
+      totalVLEs,
+      rejectedVLEs,
+      activeVLEs,
+      weeklyCalls,
+      totalServices,
+      totalIncome,
+      acceptanceRate,
+      totalApplications
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch VLE stats', details: err.message });
+  }
+});
+
+// API endpoint for VLE list
+app.get('/api/vle-list', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    
+    const vles = await db.collection('onboarded_vles')
+      .find({ status: 'accepted' })
+      .sort({ timestamp: -1 })
+      .toArray();
+    
+    // Add weekly service data for each VLE
+    const vlesWithProgress = await Promise.all(vles.map(async (vle) => {
+      const phone = vle.phone.replace('+91', '');
+      
+      // Get last call date
+      const lastCall = await db.collection('weekly_calls')
+        .findOne({ vlePhone: phone }, { sort: { timestamp: -1 } });
+      
+      // Get weekly services count and income
+      const weekStart = new Date();
+      weekStart.setDate(weekStart.getDate() - 7);
+      
+      const weeklyServices = await db.collection('ivr_responses')
+        .find({ 
+          callerNumber: phone,
+          timestamp: { $gte: weekStart }
+        }).toArray();
+      
+      const weeklyIncome = weeklyServices.reduce((sum, service) => {
+        return sum + (service.totalIncome || 0);
+      }, 0);
+      
+      return {
+        ...vle,
+        lastCall: lastCall ? lastCall.timestamp : null,
+        weeklyServices: weeklyServices.length,
+        weeklyIncome,
+        evaluationScore: vle.evaluation ? vle.evaluation.percentage : 0
+      };
+    }));
+    
+    res.json(vlesWithProgress);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch VLE list', details: err.message });
+  }
+});
+
+// API endpoint for service reports
+app.get('/api/service-reports', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    
+    const services = await db.collection('ivr_responses')
+      .find({})
+      .sort({ timestamp: -1 })
+      .limit(50)
+      .toArray();
+    
+    // Add VLE names to services
+    const servicesWithVLE = await Promise.all(services.map(async (service) => {
+      const vle = await db.collection('onboarded_vles')
+        .findOne({ phone: service.callerNumber });
+      
+      return {
+        ...service,
+        vleName: vle ? vle.answers[0] : 'Unknown VLE'
+      };
+    }));
+    
+    res.json(servicesWithVLE);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch service reports', details: err.message });
+  }
+});
+
+// API endpoint to initiate weekly call
+app.post('/api/initiate-weekly-call', async (req, res) => {
+  const { vlePhone, callType } = req.body;
+  
+  if (!vlePhone || !callType) {
+    return res.status(400).json({ error: 'VLE phone and call type are required' });
+  }
+
+  try {
+    // Store call record
+    if (db) {
+      await db.collection('weekly_calls').insertOne({
+        vlePhone: vlePhone.replace('+91', ''),
+        callType,
+        timestamp: new Date(),
+        status: 'initiated'
+      });
+    }
+
+    // Trigger Twilio call for weekly progress
+    const call = await client.calls.create({
+      url: `${process.env.BASE_URL}/voice`,
+      to: `+91${vlePhone}`,
+      from: process.env.TWILIO_PHONE_NUMBER
+    });
+
+    console.log(`Weekly call initiated to ${vlePhone} with SID: ${call.sid}`);
+    
+    res.json({ 
+      message: 'Weekly call initiated successfully',
+      callSid: call.sid,
+      vlePhone: vlePhone
+    });
+  } catch (err) {
+    console.error('Error initiating weekly call:', err);
+    res.status(500).json({ 
+      error: 'Failed to initiate weekly call', 
+      details: err.message 
+    });
+  }
+});
+
+// API endpoint to add service report
+app.post('/api/add-service-report', async (req, res) => {
+  const { farmerName, farmerPhone, serviceType, incomeRange } = req.body;
+  
+  if (!farmerName || !farmerPhone || !serviceType || !incomeRange) {
+    return res.status(400).json({ error: 'All fields are required' });
+  }
+
+  try {
+    // Calculate income
+    const income = incomeRangeMid[incomeRange] || 0;
+    
+    // Store service report
+    if (db) {
+      await db.collection('ivr_responses').insertOne({
+        callerNumber: 'manual_entry',
+        timestamp: new Date(),
+        farmers: [{
+          name: farmerName,
+          phone: farmerPhone,
+          service: serviceType,
+          income: incomeRange
+        }],
+        totalIncome: income
+      });
+    }
+    
+    res.json({ 
+      message: 'Service report added successfully',
+      farmerName,
+      serviceType,
+      incomeRange
+    });
+  } catch (err) {
+    console.error('Error adding service report:', err);
+    res.status(500).json({ 
+      error: 'Failed to add service report', 
+      details: err.message 
+    });
+  }
+});
+
+// API endpoint for evaluation statistics
+app.get('/api/evaluation-stats', async (req, res) => {
+  try {
+    if (!db) return res.status(500).json({ error: 'MongoDB not connected' });
+    
+    const allEvaluations = await db.collection('onboarded_vles')
+      .find({ evaluation: { $exists: true } })
+      .toArray();
+    
+    // Calculate average scores by criteria
+    const criteriaStats = {};
+    const criteriaList = ['age', 'education', 'land', 'category', 'workshopSpace', 'travelWillingness', 'experience', 'interestArea'];
+    
+    criteriaList.forEach(criteria => {
+      const scores = allEvaluations
+        .map(vle => vle.evaluation?.scores?.[criteria]?.score || 0)
+        .filter(score => score > 0);
+      
+      if (scores.length > 0) {
+        const avgScore = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+        criteriaStats[criteria] = {
+          averageScore: Math.round(avgScore * 10) / 10,
+          totalCandidates: scores.length,
+          maxScore: 10
+        };
+      }
+    });
+    
+    // Calculate score distribution
+    const scoreRanges = [
+      { range: '90-100%', min: 90, max: 100, count: 0 },
+      { range: '80-89%', min: 80, max: 89, count: 0 },
+      { range: '70-79%', min: 70, max: 79, count: 0 },
+      { range: '60-69%', min: 60, max: 69, count: 0 },
+      { range: '50-59%', min: 50, max: 59, count: 0 },
+      { range: 'Below 50%', min: 0, max: 49, count: 0 }
+    ];
+    
+    allEvaluations.forEach(vle => {
+      const percentage = vle.evaluation?.percentage || 0;
+      const range = scoreRanges.find(r => percentage >= r.min && percentage <= r.max);
+      if (range) range.count++;
+    });
+    
+    // Get top performing criteria
+    const topCriteria = Object.entries(criteriaStats)
+      .sort(([,a], [,b]) => b.averageScore - a.averageScore)
+      .slice(0, 3)
+      .map(([criteria, stats]) => ({
+        criteria: criteria.replace(/([A-Z])/g, ' $1').toLowerCase(),
+        averageScore: stats.averageScore
+      }));
+    
+    res.json({
+      totalEvaluations: allEvaluations.length,
+      criteriaStats,
+      scoreDistribution: scoreRanges,
+      topCriteria,
+      acceptanceThreshold: 70
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch evaluation stats', details: err.message });
+  }
 });
 
 app.listen(PORT, () => {

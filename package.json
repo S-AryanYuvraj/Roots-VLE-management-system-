@@ -1,28 +1,33 @@
 {
-  "name": "twilio-voice-server",
+  "name": "reachingroots",
   "version": "1.0.0",
-  "description": "Node.js Express server for handling Twilio voice calls",
+  "description": "VLE Management System with IVR Onboarding",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "frontend": "cd frontend-next && npm run dev",
+    "dev:full": "concurrently \"npm run dev\" \"npm run frontend\"",
+    "install:all": "npm install && cd frontend-next && npm install"
   },
   "dependencies": {
-    "body-parser": "^1.20.2",
-    "dotenv": "^17.0.0",
+    "concurrently": "^8.2.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
     "express": "^4.18.2",
-    "mongodb": "^6.17.0",
+    "mongodb": "^6.3.0",
     "twilio": "^4.19.0"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1"
+    "nodemon": "^3.0.2"
   },
   "keywords": [
+    "vle",
+    "ivr",
+    "onboarding",
     "twilio",
-    "voice",
-    "express",
-    "nodejs"
+    "mongodb"
   ],
-  "author": "",
+  "author": "Team 43",
   "license": "MIT"
 }
